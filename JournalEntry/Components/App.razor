@@ -1,0 +1,16 @@
+﻿<Router AppAssembly="@typeof(App).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(Layout.MainLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <PageTitle>Not found</PageTitle>
+        <LayoutView Layout="@typeof(Layout.MainLayout)">
+            <div style="text-align: center; padding: 50px;">
+                <h1 style="font-size: 72px; color: #7C3AED;">404</h1>
+                <p style="font-size: 24px; color: #6B7280;">Page not found</p>
+                <a href="/" style="color: #7C3AED; text-decoration: none; font-weight: 600;">← Go to Home</a>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

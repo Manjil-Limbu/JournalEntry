@@ -1,0 +1,58 @@
+﻿@namespace JournalEntry
+
+@using Microsoft.AspNetCore.Components.Routing
+@using JournalEntry.Services
+@inject AuthenticationService AuthService
+@inject NavigationManager Navigation
+
+@if (isLoading)
+{
+    <div style="display: flex; justify-content: center; align-items: center; height: 100vh; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; font-size: 24px;">
+        📔 Loading Journal Entry...
+    </div>
+}
+else
+{
+    <Router AppAssembly="@typeof(MauiProgram).Assembly">
+        <Found Context="routeData">
+            @{
+                var page = routeData.PageType.Name;
+                var isAuthPage = page == "Login" || page == "Register";
+
+                if (!isAuthenticated && !isAuthPage)
+                {
+                   
+                    Navigation.NavigateTo("/login", true);
+                    return;
+                }
+                else if (isAuthenticated && isAuthPage)
+                {
+                    // User logged in but trying to access login/register page
+                    Navigation.NavigateTo("/", true);
+                    return;
+                }
+            }
+
+            <RouteView RouteData="routeData" DefaultLayout="@typeof(JournalEntry.Components.Layout.MainLayout)" />
+        </Found>
+        <NotFound>
+            <div style="padding: 50px; color: red; font-size: 24px; text-align: center;">
+                <h1>404 - Page Not Found</h1>
+                <button @onclick='@(() => Navigation.NavigateTo("/"))' style="margin-top: 20px; padding: 10px 20px; background: #7C3AED; color: white; border: none; border-radius: 8px; cursor: pointer;">
+                    Go to Dashboard
+                </button>
+            </div>
+        </NotFound>
+    </Router>
+}
+
+@code {
+    private bool isLoading = true;
+    private bool isAuthenticated = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        isAuthenticated = await AuthService.IsAuthenticatedAsync();
+        isLoading = false;
+    }
+}

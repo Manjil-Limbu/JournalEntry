@@ -1,0 +1,77 @@
+﻿@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+@inject JournalEntry.Services.AuthenticationService AuthService
+
+<div style="display: flex; height: 100vh; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;">
+    <!-- Sidebar -->
+    <div style="width: 250px; background: linear-gradient(180deg, #7C3AED 0%, #6B21A8 100%); color: white; padding: 20px; display: flex; flex-direction: column;">
+        <h2 style="margin: 0 0 30px 0; font-size: 24px; font-weight: 700;">📔 Journal Entry</h2>
+
+        <!-- Create Entry Button -->
+        <div @onclick='@(() => Navigation.NavigateTo("/create-entry"))'
+             style="background: rgba(255, 255, 255, 0.2); color: white; padding: 14px; border-radius: 8px; display: flex; align-items: center; gap: 10px; margin-bottom: 30px; font-weight: 600; cursor: pointer; border: 2px solid rgba(255, 255, 255, 0.3);">
+            <span style="font-size: 20px;">✍️</span>
+            <span>New Entry</span>
+        </div>
+
+        <nav style="display: flex; flex-direction: column; gap: 8px; flex: 1;">
+            <div @onclick='@(() => Navigation.NavigateTo("/"))'
+                 style="color: white; padding: 12px 16px; border-radius: 8px; display: flex; align-items: center; gap: 12px; cursor: pointer; font-size: 15px;">
+                <span style="font-size: 18px;">🏠</span>
+                <span>Dashboard</span>
+            </div>
+            <div @onclick='@(() => Navigation.NavigateTo("/entries"))'
+                 style="color: white; padding: 12px 16px; border-radius: 8px; display: flex; align-items: center; gap: 12px; cursor: pointer; font-size: 15px;">
+                <span style="font-size: 18px;">📂</span>
+                <span>All Entries</span>
+            </div>
+            <div @onclick='@(() => Navigation.NavigateTo("/calendar"))'
+                 style="color: white; padding: 12px 16px; border-radius: 8px; display: flex; align-items: center; gap: 12px; cursor: pointer; font-size: 15px;">
+                <span style="font-size: 18px;">📅</span>
+                <span>Calendar</span>
+            </div>
+            <div @onclick='@(() => Navigation.NavigateTo("/analytics"))'
+                 style="color: white; padding: 12px 16px; border-radius: 8px; display: flex; align-items: center; gap: 12px; cursor: pointer; font-size: 15px;">
+                <span style="font-size: 18px;">📊</span>
+                <span>Analytics</span>
+            </div>
+        </nav>
+
+        <!-- Logout Button  -->
+        <div style="margin-top: auto; padding-top: 20px;">
+            <div @onclick="HandleLogout"
+                 style="color: white; padding: 12px 16px; border-radius: 8px; display: flex; align-items: center; gap: 12px; cursor: pointer; font-size: 15px; background: rgba(255, 255, 255, 0.1);">
+                <span style="font-size: 18px;">🚪</span>
+                <span>Logout</span>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div style="padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.2); margin-top: 20px;">
+            <p style="margin: 0; font-size: 13px; color: rgba(255, 255, 255, 0.7);">Journal Entry v1.0</p>
+            <p style="margin: 5px 0 0 0; font-size: 12px; color: rgba(255, 255, 255, 0.6);">Track your daily life</p>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div style="flex: 1; overflow-y: auto; background: #F9FAFB; padding: 30px;">
+        @Body
+    </div>
+</div>
+
+<style>
+    div[style*="cursor: pointer"]:hover {
+        background: rgba(255, 255, 255, 0.15) !important;
+    }
+</style>
+
+@code {
+    @inject AuthenticationService AuthService
+
+    private async Task HandleLogout()
+    {
+        await AuthService.LogoutAsync();
+        Navigation.NavigateTo("/login");
+    }
+}
+

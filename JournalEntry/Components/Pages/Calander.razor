@@ -1,0 +1,205 @@
+﻿@page "/calendar"
+@using JournalEntry.Models
+@using JournalEntry.Services
+@inject JournalService JournalService
+@inject NavigationManager Navigation
+
+<PageTitle>Calendar</PageTitle>
+
+<div style="max-width: 1200px; margin: 0 auto; padding: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+        <h1 style="color: #7C3AED; font-size: 32px; margin: 0;">📅 Calendar</h1>
+        <button @onclick="@(() => Navigation.NavigateTo("/create-entry"))" style="background: linear-gradient(135deg, #10B981 0%, #059669 100%); color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 600; cursor: pointer;">
+            + New Entry
+        </button>
+    </div>
+
+    <!-- Month Navigator -->
+    <div style="background: white; padding: 20px; border-radius: 12px; margin-bottom: 30px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center;">
+        <button @onclick="PreviousMonth" style="background: #7C3AED; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-size: 18px; cursor: pointer;">
+            ◀
+        </button>
+        <h2 style="color: #111827; font-size: 24px; margin: 0; font-weight: 700;">@currentDate.ToString("MMMM yyyy")</h2>
+        <button @onclick="NextMonth" style="background: #7C3AED; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-size: 18px; cursor: pointer;">
+            ▶
+        </button>
+        <button @onclick="GoToToday" style="background: #EDE9FE; color: #7C3AED; border: 2px solid #7C3AED; padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer;">
+            Today
+        </button>
+    </div>
+
+    <!-- Calendar Grid -->
+    <div style="background: white; padding: 25px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 30px;">
+        <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px;">
+
+            <!-- Day Headers -->
+            @foreach (var day in new[] { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" })
+            {
+                <div style="text-align: center; font-weight: 700; color: #7C3AED; padding: 15px; font-size: 14px;">
+                    @day
+                </div>
+            }
+
+            <!-- Calendar Days -->
+            @foreach (var day in GetCalendarDays())
+            {
+                var isToday = day.Date == DateTime.Now.Date;
+                var isSelected = selectedDate.HasValue && day.Date == selectedDate.Value.Date;
+                var hasEntry = HasEntry(day);
+                var borderColor = isSelected ? "#7C3AED" : (isToday ? "#7C3AED" : (hasEntry ? "#10B981" : "#E5E7EB"));
+                var bgColor = isSelected ? "#F3E8FF" : (isToday ? "#EDE9FE" : (hasEntry ? "#F0FDF4" : (day.Month != currentDate.Month ? "#F9FAFB" : "white")));
+                var textColor = day.Month == currentDate.Month ? "#111827" : "#9CA3AF";
+
+                <div @onclick="@(() => SelectDay(day))"
+                     style="aspect-ratio: 1; border: 2px solid @borderColor; border-radius: 12px; padding: 10px; cursor: pointer; transition: all 0.3s; display: flex; flex-direction: column; align-items: center; justify-content: center; background: @bgColor;">
+
+                    <div style="font-size: 16px; font-weight: @(isToday ? "700" : "600"); color: @textColor;">
+                        @day.Day
+                    </div>
+
+                    @if (hasEntry)
+                    {
+                        <div style="font-size: 20px; margin-top: 5px;">@GetMoodEmoji(day)</div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Selected Day Details -->
+    @if (selectedDate.HasValue)
+    {
+        <div style="background: white; padding: 25px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+            <h3 style="color: #111827; font-size: 20px; margin: 0 0 20px 0;">
+                Entries for @selectedDate.Value.ToString("MMMM dd, yyyy")
+            </h3>
+
+            @if (GetEntriesForDate(selectedDate.Value).Any())
+            {
+                @foreach (var entry in GetEntriesForDate(selectedDate.Value))
+                {
+                    <div @onclick="@(() => ViewEntry(entry.Date))" style="padding: 20px; border: 1px solid #E5E7EB; border-radius: 12px; cursor: pointer; transition: all 0.3s;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <h4 style="color: #111827; font-size: 18px; font-weight: 600; margin: 0;">@entry.Title</h4>
+                            <span style="font-size: 24px;">@GetMoodEmojiFromName(entry.PrimaryMood)</span>
+                        </div>
+                        <p style="color: #6B7280; margin: 0; font-size: 14px;">@GetPreview(entry.Content)</p>
+                    </div>
+                }
+            }
+            else
+            {
+                <div style="text-align: center; padding: 40px;">
+                    <div style="font-size: 48px; margin-bottom: 15px;">📝</div>
+                    <p style="color: #6B7280; margin-bottom: 20px;">No entry for this day</p>
+                    <button @onclick="@(() => Navigation.NavigateTo($"/create-entry"))" style="background: linear-gradient(135deg, #10B981 0%, #059669 100%); color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 600; cursor: pointer;">
+                        Create Entry
+                    </button>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private DateTime currentDate = DateTime.Now;
+    private DateTime? selectedDate = null;
+    private List<JournalEntryModel> entries = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEntries();
+    }
+
+    private async Task LoadEntries()
+    {
+        try
+        {
+            var year = currentDate.Year;
+            var month = currentDate.Month;
+            entries = await JournalService.GetEntriesByMonthAsync(year, month);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading entries: {ex.Message}");
+        }
+    }
+
+    private List<DateTime> GetCalendarDays()
+    {
+        var firstDayOfMonth = new DateTime(currentDate.Year, currentDate.Month, 1);
+        var lastDayOfMonth = firstDayOfMonth.AddMonths(1).AddDays(-1);
+
+        var startDate = firstDayOfMonth.AddDays(-(int)firstDayOfMonth.DayOfWeek);
+        var endDate = lastDayOfMonth.AddDays(6 - (int)lastDayOfMonth.DayOfWeek);
+
+        var days = new List<DateTime>();
+        for (var date = startDate; date <= endDate; date = date.AddDays(1))
+        {
+            days.Add(date);
+        }
+        return days;
+    }
+
+    private bool HasEntry(DateTime day) => entries.Any(e => e.Date.Date == day.Date);
+
+    private string GetMoodEmoji(DateTime day)
+    {
+        var entry = entries.FirstOrDefault(e => e.Date.Date == day.Date);
+        return entry != null ? GetMoodEmojiFromName(entry.PrimaryMood) : "";
+    }
+
+    private string GetMoodEmojiFromName(string mood)
+    {
+        return mood switch
+        {
+            "Happy" => "😊",
+            "Excited" => "🎉",
+            "Relaxed" => "😌",
+            "Grateful" => "🙏",
+            "Confident" => "💪",
+            "Calm" => "😐",
+            "Thoughtful" => "🤔",
+            "Curious" => "🧐",
+            "Sad" => "😢",
+            "Angry" => "😡",
+            "Stressed" => "😰",
+            "Lonely" => "😔",
+            "Anxious" => "😟",
+            _ => "😊"
+        };
+    }
+
+    private string GetPreview(string content)
+    {
+        if (string.IsNullOrEmpty(content))
+            return "No content";
+
+        var preview = content.Replace("**", "").Replace("*", "").Replace("#", "").Replace("-", "");
+        return preview.Length > 100 ? preview.Substring(0, 100) + "..." : preview;
+    }
+
+    private List<JournalEntryModel> GetEntriesForDate(DateTime date) =>
+        entries.Where(e => e.Date.Date == date.Date).ToList();
+
+    private async Task PreviousMonth()
+    {
+        currentDate = currentDate.AddMonths(-1);
+        await LoadEntries();
+    }
+
+    private async Task NextMonth()
+    {
+        currentDate = currentDate.AddMonths(1);
+        await LoadEntries();
+    }
+
+    private void GoToToday()
+    {
+        currentDate = DateTime.Now;
+        selectedDate = DateTime.Now;
+    }
+
+    private void SelectDay(DateTime day) => selectedDate = day;
+    private void ViewEntry(DateTime date) => Navigation.NavigateTo($"/edit-entry/{date:yyyy-MM-dd}");
+}

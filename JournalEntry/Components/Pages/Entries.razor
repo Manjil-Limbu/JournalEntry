@@ -1,0 +1,267 @@
+﻿@page "/entries"
+@using JournalEntry.Models
+@using JournalEntry.Services
+@inject JournalService JournalService
+@inject NavigationManager Navigation
+@inject PdfService PdfService
+
+<PageTitle>All Entries</PageTitle>
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+    <h1 style="color: #7C3AED; font-size: 32px; margin: 0;">📖 Journal Entries</h1>
+
+    <div style="display:flex; gap:10px;">
+        <button @onclick="ExportToPdf"
+                style="background:#EF4444; color:white; border:none; padding:12px 24px; border-radius:8px;">
+            📄 Export PDF
+        </button>
+
+        <button @onclick="@(() => Navigation.NavigateTo("/create-entry"))"
+                style="background: linear-gradient(135deg, #10B981 0%, #059669 100%); color: white; border: none; padding: 12px 24px; border-radius: 8px;">
+            + New Entry
+        </button>
+    </div>
+</div>
+
+    <!-- Search & Filter -->
+    <div style="background: white; padding: 20px; border-radius: 12px; margin-bottom: 30px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+        <input type="text" @bind="searchQuery" @bind:after="ApplyFilters" placeholder="🔍 Search by title or content..." style="width: 100%; padding: 12px; border: 2px solid #E5E7EB; border-radius: 8px; font-size: 15px; margin-bottom: 15px;" />
+
+        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+            <select @bind="filterMood" @bind:after="ApplyFilters" style="padding: 10px; border: 2px solid #E5E7EB; border-radius: 6px; font-size: 14px;">
+                <option value="">All Moods</option>
+                <option value="Happy">😊 Happy</option>
+                <option value="Sad">😢 Sad</option>
+                <option value="Stressed">😰 Stressed</option>
+                <option value="Relaxed">😌 Relaxed</option>
+                <option value="Excited">🎉 Excited</option>
+            </select>
+
+            <input type="date" @bind="filterDateFrom" @bind:after="ApplyFilters" style="padding: 10px; border: 2px solid #E5E7EB; border-radius: 6px; font-size: 14px;" />
+            <span style="align-self: center; color: #6B7280;">to</span>
+            <input type="date" @bind="filterDateTo" @bind:after="ApplyFilters" style="padding: 10px; border: 2px solid #E5E7EB; border-radius: 6px; font-size: 14px;" />
+
+            <button @onclick="ClearFilters" style="background: #F3F4F6; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; cursor: pointer;">
+                Clear
+            </button>
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div style="text-align: center; padding: 50px; color: #6B7280;">
+            <p style="font-size: 24px; margin-bottom: 10px;">📝</p>
+            <p>Loading entries...</p>
+        </div>
+    }
+    else if (filteredEntries.Count == 0)
+    {
+        <div style="text-align: center; padding: 50px; background: white; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+            <p style="font-size: 48px; margin-bottom: 15px;">📔</p>
+            <h3 style="color: #111827; margin-bottom: 10px;">No entries found</h3>
+            <p style="color: #6B7280; margin-bottom: 20px;">Start writing your first journal entry!</p>
+            <button @onclick="@(() => Navigation.NavigateTo("/create-entry"))" style="background: #7C3AED; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 600; cursor: pointer;">
+                ✍️ Create Entry
+            </button>
+        </div>
+    }
+    else
+    {
+        <!-- Entries List -->
+        <div style="display: flex; flex-direction: column; gap: 15px;">
+            @foreach (var entry in GetPagedEntries())
+            {
+                <div style="background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transition: all 0.3s;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <h3 style="color: #111827; font-size: 18px; font-weight: 600; margin: 0;">@entry.Title</h3>
+                        <span style="font-size: 24px;">@GetMoodEmoji(entry.PrimaryMood)</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <span style="color: #6B7280; font-size: 14px;">@entry.Date.ToString("MMMM dd, yyyy")</span>
+                        <span style="color: #9CA3AF; font-size: 13px;">@entry.WordCount words</span>
+                    </div>
+                    <p style="color: #6B7280; margin: 0 0 15px 0;">@GetPreview(entry.Content)</p>
+
+                    @if (!string.IsNullOrEmpty(entry.Category))
+                    {
+                        <span style="display: inline-block; background: #F3E8FF; color: #7C3AED; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 600; margin-right: 8px;">
+                            📂 @entry.Category
+                        </span>
+                    }
+
+                    <div style="margin-top: 15px; display: flex; gap: 10px;">
+                        <button @onclick="@(() => ViewEntry(entry.Id))" @onclick:stopPropagation="true" style="flex: 1; background: #7C3AED; color: white; border: none; padding: 10px; border-radius: 6px; font-weight: 600; cursor: pointer;">
+                            👁️ View
+                        </button>
+                        <button @onclick="@(() => EditEntry(entry.Id))" @onclick:stopPropagation="true" style="flex: 1; background: #3B82F6; color: white; border: none; padding: 10px; border-radius: 6px; font-weight: 600; cursor: pointer;">
+                            ✏️ Edit
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- Pagination -->
+        @if (totalPages > 1)
+        {
+            <div style="display: flex; justify-content: center; align-items: center; gap: 20px; margin-top: 30px;">
+                <button @onclick="PreviousPage" disabled="@(currentPage == 1)" style="background: @(currentPage == 1 ? "#E5E7EB" : "#7C3AED"); color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; cursor: @(currentPage == 1 ? "not-allowed" : "pointer");">
+                    ← Previous
+                </button>
+                <span style="color: #6B7280;">Page @currentPage of @totalPages</span>
+                <button @onclick="NextPage" disabled="@(currentPage == totalPages)" style="background: @(currentPage == totalPages ? "#E5E7EB" : "#7C3AED"); color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; cursor: @(currentPage == totalPages ? "not-allowed" : "pointer");">
+                    Next →
+                </button>
+            </div>
+        }
+    }
+
+
+@code {
+    private string searchQuery = string.Empty;
+    private string filterMood = string.Empty;
+    private DateTime? filterDateFrom;
+    private DateTime? filterDateTo;
+
+    private int currentPage = 1;
+    private int pageSize = 10;
+    private int totalPages = 1;
+    private bool isLoading = true;
+
+    private List<JournalEntryModel> allEntries = new();
+    private List<JournalEntryModel> filteredEntries = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEntries();
+    }
+
+    private async Task LoadEntries()
+    {
+        try
+        {
+            isLoading = true;
+            allEntries = await JournalService.GetAllEntriesAsync();
+            filteredEntries = allEntries;
+            totalPages = (int)Math.Ceiling(filteredEntries.Count / (double)pageSize);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading entries: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private List<JournalEntryModel> GetPagedEntries()
+    {
+        return filteredEntries
+            .Skip((currentPage - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+    }
+
+    private void ApplyFilters()
+    {
+        filteredEntries = allEntries
+            .Where(e => string.IsNullOrEmpty(searchQuery) ||
+                       e.Title.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                       e.Content.Contains(searchQuery, StringComparison.OrdinalIgnoreCase))
+            .Where(e => string.IsNullOrEmpty(filterMood) || e.PrimaryMood == filterMood)
+            .Where(e => !filterDateFrom.HasValue || e.Date >= filterDateFrom.Value)
+            .Where(e => !filterDateTo.HasValue || e.Date <= filterDateTo.Value)
+            .ToList();
+
+        currentPage = 1;
+        totalPages = (int)Math.Ceiling(filteredEntries.Count / (double)pageSize);
+    }
+
+    private void ClearFilters()
+    {
+        searchQuery = string.Empty;
+        filterMood = string.Empty;
+        filterDateFrom = null;
+        filterDateTo = null;
+        filteredEntries = allEntries;
+        currentPage = 1;
+        totalPages = (int)Math.Ceiling(filteredEntries.Count / (double)pageSize);
+    }
+
+    private void PreviousPage()
+    {
+        if (currentPage > 1) currentPage--;
+    }
+
+    private void NextPage()
+    {
+        if (currentPage < totalPages) currentPage++;
+    }
+
+    private void ViewEntry(int id)
+    {
+        Navigation.NavigateTo($"/edit-entry/{id}");
+    }
+
+    private void EditEntry(int id)
+    {
+        Navigation.NavigateTo($"/edit-entry/{id}");
+    }
+
+    private string GetMoodEmoji(string mood)
+    {
+        return mood switch
+        {
+            "Happy" => "😊",
+            "Excited" => "🎉",
+            "Relaxed" => "😌",
+            "Grateful" => "🙏",
+            "Confident" => "💪",
+            "Calm" => "😐",
+            "Thoughtful" => "🤔",
+            "Curious" => "🧐",
+            "Sad" => "😢",
+            "Angry" => "😡",
+            "Stressed" => "😰",
+            "Lonely" => "😔",
+            "Anxious" => "😟",
+            _ => "😊"
+        };
+    }
+
+    private string GetPreview(string content)
+    {
+        if (string.IsNullOrEmpty(content))
+            return "No content";
+
+        // Remove markdown symbols for preview
+        var preview = content
+            .Replace("**", "")
+            .Replace("*", "")
+            .Replace("#", "")
+            .Replace("-", "");
+
+        return preview.Length > 150
+            ? preview.Substring(0, 150) + "..."
+            : preview;
+    }
+    private async Task ExportToPdf()
+    {
+        try
+        {
+            var entries = await JournalService.GetAllEntriesAsync();
+            var filePath = await PdfService.GenerateJournalPdfAsync(entries);
+
+            await Application.Current.MainPage.DisplayAlert(
+                "PDF Created",
+                $"PDF saved at:\n{filePath}",
+                "OK");
+        }
+        catch (Exception ex)
+        {
+            await Application.Current.MainPage.DisplayAlert("Error", ex.Message, "OK");
+        }
+    }
+
+}
